@@ -1,75 +1,72 @@
-const express = require('express');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const pool = require('../config/database');
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const pool = require("../config/database");
 
 const router = express.Router();
 
-router.post('/register', async (req, res) => {
-    try {
+router.post("/register", async (req, res) => {
+  try {
     const { username, email, password } = req.body;
 
     const userExists = await pool.query(
-      'SELECT * FROM users WHERE email = $1 OR username = $2',
-        [email, username]
+      "SELECT * FROM users WHERE email = $1 OR username = $2",
+      [email, username]
     );
     if (userExists.rows.length > 0) {
-        return res.status(400).json({ message: 'User already exists' });
+      return res.status(400).json({ message: "User already exists" });
     }
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = await pool.query(
-    'INSERT INTO users (username, email, password) VALUES ($1, $2, $3) RETURNING user_id, username, email',
-        [username, email, hashedPassword]
+      "INSERT INTO users (username, email, password) VALUES ($1, $2, $3) RETURNING user_id, username, email",
+      [username, email, hashedPassword]
     );
 
     const token = jwt.sign(
-        { userId: newUser.rows[0].user_id },
-        process.env.JWT_SECRET ||
-        { expiresIn: '7d' }
+      { userId: newUser.rows[0].user_id },
+      process.env.JWT_SECRET || { expiresIn: "7d" }
     );
 
     res.status(201).json({
-        token,
-        users: {
-            user_id: newUser.rows[0].user_id,
-            username: newUser.rows[0].username,
-            email: newUser.rows[0].email
-        }
-        });
-    } catch (error) {
-        console.error("REGISTER ERROR:", error);
-        res.status(500).json({ message: 'Server error', error:error.message });
-    }
-
+      token,
+      users: {
+        user_id: newUser.rows[0].user_id,
+        username: newUser.rows[0].username,
+        email: newUser.rows[0].email,
+      },
+    });
+  } catch (error) {
+    console.error("REGISTER ERROR:", error);
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
 });
 
-
-router.post('/login', async (req, res) => {
-    try{
+router.post("/login", async (req, res) => {
+  try {
     const { email, password } = req.body;
 
-    const user = await pool.query(
-      'SELECT * FROM users WHERE email = $1',
-      [email]
-    );
+    const user = await pool.query("SELECT * FROM users WHERE email = $1", [
+      email,
+    ]);
 
     if (user.rows.length === 0) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+      return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    const isValidPassword = await bcrypt.compare(password, user.rows[0].password);
+    const isValidPassword = await bcrypt.compare(
+      password,
+      user.rows[0].password
+    );
 
-      if (!isValidPassword) {
-      return res.status(400).json({ message: 'Invalid credentials' });
-
-      }
+    if (!isValidPassword) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
 
     const token = jwt.sign(
       { userId: user.rows[0].user_id },
-      process.env.JWT_SECRET ||
-      { expiresIn: '7d' }
+      process.env.JWT_SECRET || { expiresIn: "7d" }
     );
 
     res.json({
@@ -77,12 +74,12 @@ router.post('/login', async (req, res) => {
       user: {
         id: user.rows[0].user_id,
         username: user.rows[0].username,
-        email: user.rows[0].email
-      }
+        email: user.rows[0].email,
+      },
     });
-    } catch (error) {
-      res.status(500).json({ message: 'Server error' });
-    }
-})
+  } catch (error) {
+    res.status(500).json({ message: "Server error" });
+  }
+});
 
 module.exports = router;
